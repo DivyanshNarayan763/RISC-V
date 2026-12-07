@@ -6,10 +6,10 @@ module core_top(
 
     logic [31:0] pc;
     logic [31:0] rd_data1, rd_data2;
-    logic [31:0] immediate, operand_b, alu_result;
+    logic [31:0] immediate, operand_b, alu_result, mem_rd_data;
     logic wr_en, use_imm;
     alu_op_t alu_op;
-
+    
     prog_counter pc_dut(
         .clk(clk),
         .rst(rst),
@@ -20,12 +20,19 @@ module core_top(
         .pc(pc),
         .instr(instr)
     );
-
+    
+    logic mem_wr_en, mem_to_reg;
+    logic [31:0] writeback_data;
+    
+    assign writeback_data = mem_to_reg ? mem_rd_data : alu_result;
+    
     instr_decoder decoder_dut(
         .instr(instr),
         .wr_en(wr_en),
         .use_imm(use_imm),
-        .alu_op(alu_op)
+        .alu_op(alu_op),
+        .mem_wr_en(mem_wr_en),
+        .mem_to_reg(mem_to_reg)
     );
 
     imm_gen imm_gen_dut(
@@ -40,7 +47,7 @@ module core_top(
         .rd_addr1(instr[19:15]),
         .rd_addr2(instr[24:20]),
         .wr_addr(instr[11:7]),
-        .wr_data(alu_result),
+        .wr_data(writeback_data),
         .rd_data1(rd_data1),
         .rd_data2(rd_data2)
     );
@@ -52,5 +59,13 @@ module core_top(
         .operand_b(operand_b),
         .alu_op(alu_op),
         .result(alu_result)
+    );
+    
+    data_memory data_memory_dut(
+        .clk(clk),
+        .wr_en(mem_wr_en),   
+        .address(alu_result),
+        .wr_data(rd_data2),
+        .rd_data(mem_rd_data)
     );
 endmodule
