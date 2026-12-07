@@ -3,7 +3,8 @@ module instr_decoder
     (
     input logic [31:0] instr,
     output logic wr_en, use_imm, 
-    output alu_op_t alu_op
+    output alu_op_t alu_op,
+    output logic mem_wr_en, mem_to_reg
     );
     
     /*typedef enum logic [3:0] {
@@ -21,7 +22,7 @@ module instr_decoder
     assign funct7 = instr[31:25];
     
     always_comb begin
-        {wr_en, use_imm} = 2'b0;
+        {wr_en, use_imm, mem_wr_en, mem_to_reg} = 4'b0000;
         alu_op = ALU_ADD;
         case(opcode)
             7'b0110011: begin       // R group instructions
@@ -64,6 +65,20 @@ module instr_decoder
                     end
                     default: wr_en = 0;
                 endcase
+            end
+            7'b0000011: begin
+                if(funct3 == 3'b010) begin
+                    {wr_en, use_imm, mem_to_reg} = 3'b111;
+                    mem_wr_en = 1'b0;
+                    alu_op = ALU_ADD;
+                end
+            end
+            7'b0100011: begin
+                if(funct3 == 3'b010) begin
+                    {use_imm, mem_wr_en} = 2'b11;
+                    {wr_en, mem_to_reg} = 2'b0;
+                    alu_op = ALU_ADD;
+                end
             end
         endcase
     end
