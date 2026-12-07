@@ -24,7 +24,7 @@ module instr_decoder
         {wr_en, use_imm} = 2'b0;
         alu_op = ALU_ADD;
         case(opcode)
-            7'b0110011: begin
+            7'b0110011: begin       // R group instructions
                 wr_en = 1;
                 case({funct7,funct3}) 
                     10'b0000000_000: alu_op = ALU_ADD;
@@ -37,6 +37,31 @@ module instr_decoder
                     10'b0100000_101: alu_op = ALU_SRA;
                     10'b0000000_110: alu_op = ALU_OR;
                     10'b0000000_111: alu_op = ALU_AND;
+                    default: wr_en = 0;
+                endcase
+            end
+            7'b0010011: begin       // I group instructions
+                {wr_en, use_imm} = 2'b11;
+                case(funct3)
+                    3'b000: alu_op = ALU_ADD;
+                    3'b010: alu_op = ALU_SLT;
+                    3'b011: alu_op = ALU_SLTU;
+                    3'b100: alu_op = ALU_XOR;
+                    3'b110: alu_op = ALU_OR;
+                    3'b111: alu_op = ALU_AND;
+                    3'b001: begin
+                        case(funct7)
+                            7'b0000000: alu_op = ALU_SLL;
+                            default: wr_en = 0;
+                        endcase
+                    end
+                    3'b101: begin
+                        case(funct7)
+                            7'b0000000: alu_op = ALU_SRL;
+                            7'b0100000: alu_op = ALU_SRA;
+                            default: wr_en = 0;
+                        endcase
+                    end
                     default: wr_en = 0;
                 endcase
             end
