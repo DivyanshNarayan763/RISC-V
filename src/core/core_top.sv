@@ -10,10 +10,13 @@ module core_top(
     logic wr_en, use_imm;
     alu_op_t alu_op;
     
+    logic branch_taken;
     prog_counter pc_dut(
         .clk(clk),
         .rst(rst),
-        .pc(pc)
+        .pc(pc),
+        .immediate(immediate),
+        .branch_taken(branch_taken)
     );
 
     instr_mem instr_mem_dut(
@@ -32,7 +35,10 @@ module core_top(
         .use_imm(use_imm),
         .alu_op(alu_op),
         .mem_wr_en(mem_wr_en),
-        .mem_to_reg(mem_to_reg)
+        .mem_to_reg(mem_to_reg),
+        .rd_data1(rd_data1),
+        .rd_data2(rd_data2),
+        .branch_taken(branch_taken)
     );
 
     imm_gen imm_gen_dut(

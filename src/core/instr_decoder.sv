@@ -2,9 +2,11 @@ module instr_decoder
     import alu_pkg::*;
     (
     input logic [31:0] instr,
+    input logic [31:0] rd_data1, rd_data2,  //used for branching
     output logic wr_en, use_imm, 
     output alu_op_t alu_op,
-    output logic mem_wr_en, mem_to_reg
+    output logic mem_wr_en, mem_to_reg,
+    output logic branch_taken
     );
     
     /*typedef enum logic [3:0] {
@@ -24,6 +26,7 @@ module instr_decoder
     always_comb begin
         {wr_en, use_imm, mem_wr_en, mem_to_reg} = 4'b0000;
         alu_op = ALU_ADD;
+        branch_taken = 1'b0;
         case(opcode)
             7'b0110011: begin       // R group instructions
                 wr_en = 1;
@@ -79,6 +82,18 @@ module instr_decoder
                     {wr_en, mem_to_reg} = 2'b0;
                     alu_op = ALU_ADD;
                 end
+            end
+            7'b1100011: begin       //branches
+                {wr_en, mem_wr_en} = 2'b00;
+                case(funct3)
+                    3'b000: branch_taken = (rd_data1 == rd_data2) ? 1'b1 : 1'b0;    //BEQ
+                    3'b001: branch_taken = (rd_data1 != rd_data2) ? 1'b1 : 1'b0;    //BNE
+                    3'b100: branch_taken = ($signed(rd_data1) < $signed(rd_data2)) ? 1'b1 : 1'b0;   //BLE
+                    3'b101: branch_taken = ($signed(rd_data1) >= $signed(rd_data2)) ? 1'b1 : 1'b0;  //BGE
+                    3'b110: branch_taken = (rd_data1 < rd_data2) ? 1'b1 : 1'b0;     //BLEU
+                    3'b111: branch_taken = (rd_data1 >= rd_data2) ? 1'b1 : 1'b0;    //BGEY
+                    default: branch_taken = 1'b0;
+                endcase
             end
         endcase
     end
