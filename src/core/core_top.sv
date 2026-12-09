@@ -10,13 +10,16 @@ module core_top(
     logic wr_en, use_imm;
     alu_op_t alu_op;
     
-    logic branch_taken;
+    logic branch_taken, jal, jalr;
     prog_counter pc_dut(
         .clk(clk),
         .rst(rst),
         .pc(pc),
         .immediate(immediate),
-        .branch_taken(branch_taken)
+        .branch_taken(branch_taken),
+        .jal(jal),
+        .jalr(jalr),
+        .rd_data1(rd_data1)
     );
 
     instr_mem instr_mem_dut(
@@ -27,7 +30,7 @@ module core_top(
     logic mem_wr_en, mem_to_reg;
     logic [31:0] writeback_data;
     
-    assign writeback_data = mem_to_reg ? mem_rd_data : alu_result;
+    assign writeback_data = (jal || jalr) ? pc + 32'd4 : mem_to_reg ? mem_rd_data : alu_result;
     
     instr_decoder decoder_dut(
         .instr(instr),
@@ -38,9 +41,11 @@ module core_top(
         .mem_to_reg(mem_to_reg),
         .rd_data1(rd_data1),
         .rd_data2(rd_data2),
-        .branch_taken(branch_taken)
+        .branch_taken(branch_taken),
+        .jal(jal),
+        .jalr(jalr)
     );
-
+    
     imm_gen imm_gen_dut(
         .instr(instr),
         .immediate(immediate)

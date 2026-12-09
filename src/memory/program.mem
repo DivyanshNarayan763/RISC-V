@@ -17,6 +17,7 @@
 //02a00213    // addi x4, x0, 42
 
 //bubble sort
+/*
 00900093    // addi x1, x0, 9
 00102023    // sw   x1, 0(x0)
 00300093    // addi x1, x0, 3
@@ -41,3 +42,15 @@ fe0292e3    // bne  x5, x0, -28     repeat inner loop
 fff38393    // addi x7, x7, -1
 fc039ae3    // bne x7, x0, -44    jump from PC 72 back to PC 28
 00000063    // beq  x0, x0, 0       stay here when done
+*/
+
+//jal and jalr test
+01d00093    // addi x1, x0, 29      JALR target before bit 0 is cleared
+00c002ef    // jal  x5, 12          jump from PC 4 to PC 16; x5 = 8
+06300513    // addi x10, x0, 99     skipped
+05800513    // addi x10, x0, 88     skipped
+00008367    // jalr x6, 0(x1)       jump to 29 & ~1 = 28; x6 = 20
+04d00593    // addi x11, x0, 77     skipped
+04200593    // addi x11, x0, 66     skipped
+02a00613    // addi x12, x0, 42     executed
+00000063    // beq  x0, x0, 0       stay at PC 32
