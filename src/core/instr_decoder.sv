@@ -6,7 +6,7 @@ module instr_decoder
     output logic wr_en, use_imm, 
     output alu_op_t alu_op,
     output logic mem_wr_en, mem_to_reg,
-    output logic branch_taken, jal, jalr
+    output logic branch_taken, jal, jalr, lui, auipc    //flags
     );
     
     /*typedef enum logic [3:0] {
@@ -28,6 +28,7 @@ module instr_decoder
         alu_op = ALU_ADD;
         branch_taken = 1'b0;
         {jal, jalr} = 2'b00;
+        {lui, auipc} = 2'b00;
         case(opcode)
             7'b0110011: begin       // R group instructions
                 wr_en = 1;
@@ -96,14 +97,20 @@ module instr_decoder
                     default: branch_taken = 1'b0;
                 endcase
             end
-            7'b1101111: begin
+            7'b1101111: begin       //JAL
                 wr_en = 1'b1;
                 jal = 1'b1;
             end
-            7'b1100111: begin
+            7'b1100111: begin       //JALR
                 if(funct3 == 3'b000) begin
                     {wr_en, jalr} = 2'b11;
                 end
+            end
+            7'b0110111: begin       //LUI
+                {wr_en, lui} = 2'b11;
+            end
+            7'b0010111: begin       //AUIPC
+                {wr_en, auipc} = 2'b11;
             end
         endcase
     end
