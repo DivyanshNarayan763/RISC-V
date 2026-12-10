@@ -1,4 +1,4 @@
-# RISC-V AI SoC — Single-Cycle Core
+# RISC-V — Single-Cycle Core
 
 
 
