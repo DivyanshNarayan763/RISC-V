@@ -6,7 +6,9 @@ module instr_decoder
     output logic wr_en, use_imm, 
     output alu_op_t alu_op,
     output logic mem_wr_en, mem_to_reg,
-    output logic branch_taken, jal, jalr, lui, auipc    //flags
+    output logic branch_taken, jal, jalr, lui, auipc,   //
+    output logic load_unsigned,
+    output logic [1:0] mem_size     //00-byte 01-HW 10-W
     );
     
     /*typedef enum logic [3:0] {
@@ -17,13 +19,15 @@ module instr_decoder
 
     logic [6:0] opcode;
     logic [6:0] funct7;
-    logic [2:0] funct3;
+    logic [2:0] funct3; 
     
     assign opcode = instr[6:0];
     assign funct3 = instr[14:12];
     assign funct7 = instr[31:25];
     
     always_comb begin
+        load_unsigned = 1'b0;
+        mem_size = 2'b10;
         {wr_en, use_imm, mem_wr_en, mem_to_reg} = 4'b0000;
         alu_op = ALU_ADD;
         branch_taken = 1'b0;
@@ -72,28 +76,77 @@ module instr_decoder
                 endcase
             end
             7'b0000011: begin
-                if(funct3 == 3'b010) begin
-                    {wr_en, use_imm, mem_to_reg} = 3'b111;
-                    mem_wr_en = 1'b0;
-                    alu_op = ALU_ADD;
-                end
+                case(funct3)
+                    3'b010: begin
+                        {wr_en, use_imm, mem_to_reg} = 3'b111;
+                        mem_size = 2'b10;
+                        mem_wr_en = 1'b0;
+                        alu_op = ALU_ADD;
+                    end
+                    3'b000: begin       //LB
+                        {wr_en, use_imm, mem_to_reg} = 3'b111;
+                        mem_size = 2'b00;
+                        mem_wr_en = 1'b0;
+                        alu_op = ALU_ADD;
+                    end
+                    3'b001: begin       //LH
+                        {wr_en, use_imm, mem_to_reg} = 3'b111;
+                        mem_size = 2'b01;
+                        mem_wr_en = 1'b0;
+                        alu_op = ALU_ADD;
+                    end
+                    3'b100: begin       //LBU
+                        {wr_en, use_imm, mem_to_reg} = 3'b111;
+                        mem_size = 2'b00;
+                        load_unsigned = 1'b1;
+                        mem_wr_en = 1'b0;
+                        alu_op = ALU_ADD;
+                    end
+                    3'b101: begin       //LHU
+                        {wr_en, use_imm, mem_to_reg} = 3'b111;
+                        mem_size = 2'b01;
+                        load_unsigned = 1'b1;
+                        mem_wr_en = 1'b0;
+                        alu_op = ALU_ADD;
+                    end
+                    default: begin
+                        mem_size = 2'b10;
+                        load_unsigned = 1'b0;
+                    end
+                endcase
             end
             7'b0100011: begin
-                if(funct3 == 3'b010) begin
-                    {use_imm, mem_wr_en} = 2'b11;
-                    {wr_en, mem_to_reg} = 2'b0;
-                    alu_op = ALU_ADD;
-                end
+                case(funct3)
+                    3'b010: begin       //SW
+                        {use_imm, mem_wr_en} = 2'b11;
+                        {wr_en, mem_to_reg} = 2'b0;
+                        mem_size = 2'b10;
+                        alu_op = ALU_ADD;
+                    end
+                    3'b000: begin       //SB
+                        {use_imm, mem_wr_en} = 2'b11;
+                        {wr_en, mem_to_reg} = 2'b0;
+                        mem_size = 2'b00;
+                        alu_op = ALU_ADD;
+                    end
+                    3'b001: begin       //SH
+                        {use_imm, mem_wr_en} = 2'b11;
+                        {wr_en, mem_to_reg} = 2'b0;
+                        mem_size = 2'b01;
+                        alu_op = ALU_ADD;
+                    end
+                    default: mem_size = 2'b10;
+                endcase
             end
             7'b1100011: begin       //branches
                 {wr_en, mem_wr_en} = 2'b00;
                 case(funct3)
                     3'b000: branch_taken = (rd_data1 == rd_data2) ? 1'b1 : 1'b0;    //BEQ
                     3'b001: branch_taken = (rd_data1 != rd_data2) ? 1'b1 : 1'b0;    //BNE
-                    3'b100: branch_taken = ($signed(rd_data1) < $signed(rd_data2)) ? 1'b1 : 1'b0;   //BLE
+                    3'b100: branch_taken = ($signed(rd_data1) < $signed(rd_data2)) ? 1'b1 : 1'b0;   //BLT
                     3'b101: branch_taken = ($signed(rd_data1) >= $signed(rd_data2)) ? 1'b1 : 1'b0;  //BGE
-                    3'b110: branch_taken = (rd_data1 < rd_data2) ? 1'b1 : 1'b0;     //BLEU
-                    3'b111: branch_taken = (rd_data1 >= rd_data2) ? 1'b1 : 1'b0;    //BGEY
+                    3'b110: branch_taken = (rd_data1 < rd_data2) ? 1'b1 : 1'b0;     //BLTU
+                    3'b111: branch_taken = (rd_data1 >= rd_data2) ? 1'b1 : 1'b0;    //BGEU
                     default: branch_taken = 1'b0;
                 endcase
             end

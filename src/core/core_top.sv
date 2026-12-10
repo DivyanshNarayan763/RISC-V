@@ -29,6 +29,8 @@ module core_top(
     
     logic mem_wr_en, mem_to_reg;
     logic [31:0] writeback_data;
+    logic load_unsigned;
+    logic [1:0] mem_size;
     
     assign writeback_data = lui ? immediate : auipc ? pc+immediate : (jal || jalr) ? pc + 32'd4 : mem_to_reg ? mem_rd_data : alu_result;
     
@@ -45,7 +47,9 @@ module core_top(
         .jal(jal),
         .jalr(jalr),
         .lui(lui),
-        .auipc(auipc)
+        .auipc(auipc),
+        .load_unsigned(load_unsigned),
+        .mem_size(mem_size)
     );
     
     imm_gen imm_gen_dut(
@@ -79,6 +83,8 @@ module core_top(
         .wr_en(mem_wr_en),   
         .address(alu_result),
         .wr_data(rd_data2),
-        .rd_data(mem_rd_data)
+        .rd_data(mem_rd_data),
+        .load_unsigned(load_unsigned),
+        .mem_size(mem_size)
     );
 endmodule
