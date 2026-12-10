@@ -1,4 +1,4 @@
-\# RISC-V AI SoC — Single-Cycle Core
+# RISC-V AI SoC — Single-Cycle Core
 
 
 
@@ -6,23 +6,23 @@ This branch contains the tested single-cycle RV32I core. Each instruction comple
 
 
 
-\## Implemented
+## Implemented
 
 
 
-\- Program counter, instruction memory, decoder, immediate generator, register file, and ALU
+- Program counter, instruction memory, decoder, immediate generator, register file, and ALU
 
-\- Arithmetic and logic instructions, branches, JAL, JALR, LUI, and AUIPC
+- Arithmetic and logic instructions, branches, JAL, JALR, LUI, and AUIPC
 
-\- Byte-addressed data memory with 256 × 32-bit entries (1 KiB)
+- Byte-addressed data memory with 256 × 32-bit entries (1 KiB)
 
-\- Loads: LB, LBU, LH, LHU, LW
+- Loads: LB, LBU, LH, LHU, LW
 
-\- Stores: SB, SH, SW
+- Stores: SB, SH, SW
 
 
 
-\## Verification
+## Verification
 
 
 
@@ -30,13 +30,13 @@ The load/store test program and testbench passed in Vivado simulation. They chec
 
 
 
-\## Current limitations
+## Current limitations
 
 
 
-\- Misaligned halfword and word accesses do not raise exceptions.
+- Misaligned halfword and word accesses do not raise exceptions.
 
-\- Data-memory addresses above 1 KiB wrap because indexing uses address\[9:2].
+- Data-memory addresses above 1 KiB wrap because indexing uses address\[9:2].
 
-\- ECALL, EBREAK, FENCE, and traps are not implemented.
+- ECALL, EBREAK, FENCE, and traps are not implemented.
 
