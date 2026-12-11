@@ -11,9 +11,34 @@ module core_top(
     alu_op_t alu_op;
     
     logic mem_wr_en, mem_to_reg;
-    logic [31:0] writeback_data;
+    logic [31:0] ex_writeback_data;     //ex->execute stage
     logic load_unsigned;
     logic [1:0] mem_size;
+    
+    //IF/ID reg
+    logic [31:0] ifid_instr, ifid_pc;
+    
+    //ID/EX reg
+    logic [31:0] idex_pc, idex_rs1_data, idex_rs2_data, idex_imm;
+    logic [4:0] idex_rs1, idex_rs2, idex_rd;
+    logic idex_wr_en, idex_use_imm, idex_mem_wr_en, idex_mem_to_reg;
+    logic idex_load_unsigned, idex_jal, idex_jalr, idex_lui, idex_auipc;
+    logic [1:0] idex_mem_size;
+    alu_op_t idex_alu_op;
+    
+    //EX/MEM reg
+    logic [31:0] exmem_alu_result, exmem_store_data;    //exmem_store_data captures idex_rs2_data which captures rd2_data from non pipelined version
+    logic [4:0] exmem_rd;
+    logic exmem_wr_en, exmem_mem_to_reg, exmem_mem_wr_en;
+    logic exmem_load_unsigned;
+    logic [1:0] exmem_mem_size;
+    logic [31:0] exmem_writeback_data;
+    
+    //MEM/WB reg
+    logic [31:0] memwb_mem_data, memwb_ex_data;
+    logic [4:0] memwb_rd;
+    logic [31:0] wb_data;
+    logic memwb_mem_to_reg, memwb_wr_en;
     
     logic branch_taken, jal, jalr, lui, auipc;
     prog_counter pc_dut(
@@ -27,16 +52,6 @@ module core_top(
         .rd_data1(rd_data1)
     );
     
-    logic [31:0] fetched_instr;
-    logic [31:0] ifid_instr, ifid_pc;
-    
-    logic [31:0] idex_pc, idex_rs1_data, idex_rs2_data, idex_imm;
-    logic [4:0] idex_rs1, idex_rs2, idex_rd;
-    logic idex_wr_en, idex_use_imm, idex_mem_wr_en, idex_mem_to_reg;
-    logic idex_load_unsigned, idex_jal, idex_jalr, idex_lui, idex_auipc;
-    logic [1:0] idex_mem_size;
-    alu_op_t idex_alu_op;
-
     always_ff @(posedge clk) begin
         if (rst) begin
             idex_pc <= 32'b0;
@@ -79,6 +94,44 @@ module core_top(
         end
     end
     
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            exmem_alu_result <= 32'b0;
+            exmem_store_data <= 32'b0;
+            exmem_rd <= 5'b0;
+            {exmem_wr_en, exmem_mem_wr_en, exmem_mem_to_reg} <= 3'b0;
+            exmem_load_unsigned <= 1'b0;
+            exmem_mem_size <= 2'b10;
+            exmem_writeback_data <= 32'b0;
+        end
+        else begin
+            exmem_alu_result <= alu_result;
+            exmem_store_data <= idex_rs2_data;
+            exmem_rd <= idex_rd;
+            {exmem_wr_en, exmem_mem_wr_en, exmem_mem_to_reg} <= {idex_wr_en, idex_mem_wr_en, idex_mem_to_reg};
+            exmem_load_unsigned <= idex_load_unsigned;
+            exmem_mem_size <= idex_mem_size;
+            exmem_writeback_data <= ex_writeback_data;
+        end
+    end
+    
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            memwb_mem_data <= 32'b0;
+            memwb_ex_data <= 32'b0;
+            memwb_rd <= 5'b0;
+            {memwb_wr_en, memwb_mem_to_reg} <= 2'b0;
+        end
+        else begin
+            memwb_mem_data <= mem_rd_data;
+            memwb_ex_data <= exmem_writeback_data;
+            memwb_rd <= exmem_rd;
+            {memwb_wr_en, memwb_mem_to_reg} <= {exmem_wr_en, exmem_mem_to_reg};
+        end
+    end
+    
+    assign wb_data = memwb_mem_to_reg ? memwb_mem_data : memwb_ex_data;
+    
     instr_mem instr_mem_dut(
         .pc(pc),
         .instr(instr)
@@ -95,7 +148,7 @@ module core_top(
         end
     end
      
-    assign writeback_data = lui ? immediate : auipc ? pc+immediate : (jal || jalr) ? pc + 32'd4 : mem_to_reg ? mem_rd_data : alu_result;
+    assign ex_writeback_data = idex_lui ? idex_imm : idex_auipc ? idex_pc + idex_imm : (idex_jal || idex_jalr) ? idex_pc + 32'd4 : alu_result;
     
     instr_decoder decoder_dut(
         .instr(ifid_instr),
@@ -123,19 +176,19 @@ module core_top(
     reg_file reg_file_dut(
         .clk(clk),
         .rst(rst),
-        .wr_en(wr_en),
+        .wr_en(memwb_wr_en),
         .rd_addr1(ifid_instr[19:15]),
         .rd_addr2(ifid_instr[24:20]),
-        .wr_addr(instr[11:7]),
-        .wr_data(writeback_data),
+        .wr_addr(memwb_rd),
+        .wr_data(wb_data),
         .rd_data1(rd_data1),
         .rd_data2(rd_data2)
     );
 
-    assign operand_b = idex_use_imm ? idex_imm : idex_rs_data2;
+    assign operand_b = idex_use_imm ? idex_imm : idex_rs2_data;
 
     ALU alu_dut(
-        .operand_a(idex_rs_data1),
+        .operand_a(idex_rs1_data),
         .operand_b(operand_b),
         .alu_op(idex_alu_op),
         .result(alu_result)
@@ -143,11 +196,11 @@ module core_top(
     
     data_memory data_memory_dut(
         .clk(clk),
-        .wr_en(mem_wr_en),   
-        .address(alu_result),
-        .wr_data(rd_data2),
+        .wr_en(exmem_mem_wr_en),   
+        .address(exmem_alu_result),
+        .wr_data(exmem_store_data),
         .rd_data(mem_rd_data),
-        .load_unsigned(load_unsigned),
-        .mem_size(mem_size)
+        .load_unsigned(exmem_load_unsigned),
+        .mem_size(exmem_mem_size)
     );
 endmodule

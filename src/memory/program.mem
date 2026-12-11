@@ -7,7 +7,27 @@
 */
 
 //testing ID/EX 
+/*
 00500093 // addi x1, x0, 5; rd=x1, rs1=x0, immediate=5
 00900113 // addi x2, x0, 9; rd=x2, rs1=x0, immediate=9
 002081b3 // add x3, x1, x2; rd=x3, rs1=x1, rs2=x2
 0011a233 // slt x4, x3, x1; rd=x4, rs1=x3, rs2=x1
+*/
+
+//Initial 5-stage pipeline test with no forwarding or stalling
+00500093 // addi x1, x0, 5; x1 = 5
+00900113 // addi x2, x0, 9; x2 = 9
+00d00193 // addi x3, x0, 13; x3 = 13
+01100213 // addi x4, x0, 17; x4 = 17
+01500293 // addi x5, x0, 21; x5 = 21
+00000013 // addi x0, x0, 0; NOP
+00000013 // addi x0, x0, 0; NOP
+00000013 // addi x0, x0, 0; NOP
+04502023 // sw x5, 64(x0); data_mem[16] = 21
+00000013 // addi x0, x0, 0; NOP
+00000013 // addi x0, x0, 0; NOP
+00000013 // addi x0, x0, 0; NOP
+00000013 // addi x0, x0, 0; NOP
+00000013 // addi x0, x0, 0; NOP
+00000013 // addi x0, x0, 0; NOP
+00000013 // addi x0, x0, 0; NOP
