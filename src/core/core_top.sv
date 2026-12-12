@@ -10,7 +10,7 @@ module core_top(
     logic load_stall;
 
     //ID
-    logic [31:0] rd_data1, rd_data2, immediate;    
+    logic [31:0] rs_data1, rs_data2, immediate;    
     logic wr_en, use_imm, mem_wr_en, mem_to_reg;
     logic load_unsigned, branch_en, jal, jalr, lui, auipc; 
     logic uses_rs1, uses_rs2;
@@ -113,8 +113,8 @@ module core_top(
         .rd_addr2(ifid_rs2),
         .wr_addr(memwb_rd),
         .wr_data(wb_data),
-        .rd_data1(rd_data1),
-        .rd_data2(rd_data2)
+        .rs_data1(rs_data1),
+        .rs_data2(rs_data2)
     );
 
     //Hold IF and ID when the load in EX produces a needed register
@@ -148,8 +148,8 @@ module core_top(
         end
         else begin
             idex_pc <= ifid_pc;
-            idex_rs1_data <= rd_data1;
-            idex_rs2_data <= rd_data2;
+            idex_rs1_data <= rs_data1;
+            idex_rs2_data <= rs_data2;
             idex_imm <= immediate;
             idex_rs1 <= ifid_rs1;
             idex_rs2 <= ifid_rs2;
