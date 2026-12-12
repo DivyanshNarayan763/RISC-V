@@ -1,28 +1,43 @@
-# Single-Cycle RISC-V Core
+# RISC-V Processor Core
 
-This document describes the tested single-cycle RV32I core developed for the RISC-V AI SoC project. The `pipeline` branch contains the subsequent pipelining work.
+A SystemVerilog RISC-V processor project developed from a tested single-cycle core into a five-stage pipelined core. The pipelined version is the current development path; the `single-cycle` branch preserves the earlier implementation.
 
-## Architecture
+## Current design
 
-The core connects a program counter, instruction memory, decoder, immediate generator, register file, ALU, and data memory. Instruction and data addresses are byte addresses. The data memory contains 256 words of 32 bits each, providing 1 KiB of storage.
+The core has five stages: instruction fetch (IF), decode (ID), execute (EX), memory access (MEM), and writeback (WB). Pipeline registers carry instruction data and control signals between stages.
 
-The core supports integer arithmetic and logic instructions, conditional branches, JAL, JALR, LUI, and AUIPC. Its load and store support includes:
+The current pipeline includes:
 
-- Loads: LB, LBU, LH, LHU, LW
-- Stores: SB, SH, SW
+- Forwarding from EX/MEM and MEM/WB to EX operands, including store data and branch comparisons
+- A stall and bubble for an immediate load-use dependency
+- Branch and jump resolution in EX, with PC redirection and flushing of younger instructions
+- Register writeback for ALU operations, loads, `LUI`, `AUIPC`, `JAL`, and `JALR`
 
-Byte and halfword loads use sign or zero extension as specified by the instruction. Partial stores update only the selected bytes of a memory word.
+The implemented load variants are `LB`, `LBU`, `LH`, `LHU`, and `LW`. Stores support `SB`, `SH`, and `SW`.
 
-## Verification
+## Verification status
 
-The load/store program and testbench passed in Vivado simulation. The tests covered signed and unsigned loads, word loads, and byte and halfword stores followed by reads that checked the resulting memory word.
+The single-cycle core passed a Vivado simulation test covering byte, halfword, and word loads and stores, including sign extension, zero extension, and partial writes.
 
-## Vivado elaborated design
+The pipelined core passed an integrated self-checking simulation covering forwarding, a load-use stall, taken and untaken branches, branch and jump flushes, `JAL` and `JALR` link values, `LUI`, `AUIPC`, and memory writes. This is an initial pipeline test, not complete instruction or hazard coverage.
 
-The current Vivado elaborated design reports **1,218 cells** and **3,295 nets**. These are elaboration statistics for the current RTL, not synthesized FPGA resource usage.
+## Repository layout
+
+- `src/` — SystemVerilog design files and program memory
+- `tb/` — simulation testbenches
+- `docs/` — design documentation and images
+
+## Next steps
+
+1. Expand the self-checking testbenches into focused tests for forwarding priority, load-use dependencies, every branch condition, jumps, and all load/store variants.
+2. Add assertions and coverage to identify missing cases and catch pipeline control errors earlier.
+3. Study UVM and evaluate where a UVM-based verification environment would help as the core and SoC grow.
+4. Add exception and trap handling, including the currently unsupported system instructions where appropriate.
+5. Continue toward interconnect, peripherals, and AI hardware integration.
 
 ## Current limitations
 
-- Misaligned halfword and word accesses do not raise exceptions. In the current data-memory module, misaligned loads return zero and misaligned stores do not write.
-- Data-memory indexing uses `address[9:2]`, so addresses outside the 1 KiB range alias to entries within it.
-- FENCE, ECALL, EBREAK, and trap handling are not implemented.
+- `ECALL`, `EBREAK`, `FENCE`, and traps are not implemented.
+- Misaligned halfword and word accesses do not raise exceptions.
+- Data memory uses 256 × 32-bit entries (1 KiB); addresses beyond that range wrap because indexing uses `address[9:2]`.
+- The pipelined core has passed an integrated directed test but has not yet undergone comprehensive verification.
