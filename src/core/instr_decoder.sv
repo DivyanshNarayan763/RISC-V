@@ -8,7 +8,8 @@ module instr_decoder
     output logic mem_wr_en, mem_to_reg,
     output logic branch_taken, jal, jalr, lui, auipc,   //
     output logic load_unsigned,
-    output logic [1:0] mem_size     //00-byte 01-HW 10-W
+    output logic [1:0] mem_size,     //00-byte 01-HW 10-W
+    output logic uses_rs1, uses_rs2     //for stalling pipeline
     );
     
     /*typedef enum logic [3:0] {
@@ -33,9 +34,11 @@ module instr_decoder
         branch_taken = 1'b0;
         {jal, jalr} = 2'b00;
         {lui, auipc} = 2'b00;
+        {uses_rs1, uses_rs2} = 2'b00;   //for load stalls
         case(opcode)
             7'b0110011: begin       // R group instructions
                 wr_en = 1;
+                {uses_rs1, uses_rs2} = 2'b11;
                 case({funct7,funct3}) 
                     10'b0000000_000: alu_op = ALU_ADD;
                     10'b0100000_000: alu_op = ALU_SUB;
@@ -47,11 +50,12 @@ module instr_decoder
                     10'b0100000_101: alu_op = ALU_SRA;
                     10'b0000000_110: alu_op = ALU_OR;
                     10'b0000000_111: alu_op = ALU_AND;
-                    default: wr_en = 0;
+                    default: {wr_en, uses_rs1, uses_rs2} = 3'b0;
                 endcase
             end
             7'b0010011: begin       // I group instructions
                 {wr_en, use_imm} = 2'b11;
+                uses_rs1 = 1'b1;
                 case(funct3)
                     3'b000: alu_op = ALU_ADD;
                     3'b010: alu_op = ALU_SLT;
@@ -62,22 +66,23 @@ module instr_decoder
                     3'b001: begin
                         case(funct7)
                             7'b0000000: alu_op = ALU_SLL;
-                            default: wr_en = 0;
+                            default: {wr_en, uses_rs1} = 2'b0;
                         endcase
                     end
                     3'b101: begin
                         case(funct7)
                             7'b0000000: alu_op = ALU_SRL;
                             7'b0100000: alu_op = ALU_SRA;
-                            default: wr_en = 0;
+                            default: {uses_rs1, wr_en} = 2'b0;
                         endcase
                     end
-                    default: wr_en = 0;
+                    default: {uses_rs1, wr_en} = 2'b0;
                 endcase
             end
-            7'b0000011: begin
+            7'b0000011: begin       //Loads
+                uses_rs1 = 1'b1;
                 case(funct3)
-                    3'b010: begin
+                    3'b010: begin       //LW
                         {wr_en, use_imm, mem_to_reg} = 3'b111;
                         mem_size = 2'b10;
                         mem_wr_en = 1'b0;
@@ -112,10 +117,12 @@ module instr_decoder
                     default: begin
                         mem_size = 2'b10;
                         load_unsigned = 1'b0;
+                        {uses_rs1, uses_rs2} = 2'b0;
                     end
                 endcase
             end
-            7'b0100011: begin
+            7'b0100011: begin       //Stores
+                {uses_rs1, uses_rs2} = 2'b11;
                 case(funct3)
                     3'b010: begin       //SW
                         {use_imm, mem_wr_en} = 2'b11;
@@ -135,11 +142,15 @@ module instr_decoder
                         mem_size = 2'b01;
                         alu_op = ALU_ADD;
                     end
-                    default: mem_size = 2'b10;
+                    default: begin
+                        mem_size = 2'b10;
+                        {uses_rs1, uses_rs2} = 2'b0;
+                    end
                 endcase
             end
             7'b1100011: begin       //branches
                 {wr_en, mem_wr_en} = 2'b00;
+                {uses_rs1, uses_rs2} = 2'b11;
                 case(funct3)
                     3'b000: branch_taken = (rd_data1 == rd_data2) ? 1'b1 : 1'b0;    //BEQ
                     3'b001: branch_taken = (rd_data1 != rd_data2) ? 1'b1 : 1'b0;    //BNE
@@ -147,7 +158,10 @@ module instr_decoder
                     3'b101: branch_taken = ($signed(rd_data1) >= $signed(rd_data2)) ? 1'b1 : 1'b0;  //BGE
                     3'b110: branch_taken = (rd_data1 < rd_data2) ? 1'b1 : 1'b0;     //BLTU
                     3'b111: branch_taken = (rd_data1 >= rd_data2) ? 1'b1 : 1'b0;    //BGEU
-                    default: branch_taken = 1'b0;
+                    default: begin 
+                        branch_taken = 1'b0;
+                        {uses_rs1, uses_rs2} = 2'b0;
+                    end
                 endcase
             end
             7'b1101111: begin       //JAL
@@ -157,6 +171,7 @@ module instr_decoder
             7'b1100111: begin       //JALR
                 if(funct3 == 3'b000) begin
                     {wr_en, jalr} = 2'b11;
+                    uses_rs1 = 1'b1;
                 end
             end
             7'b0110111: begin       //LUI

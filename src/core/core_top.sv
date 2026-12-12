@@ -40,6 +40,10 @@ module core_top(
     logic [31:0] wb_data;
     logic memwb_mem_to_reg, memwb_wr_en;
     
+    logic [31:0] forwarded_rs1_data, forwarded_rs2_data;
+    logic uses_rs1, uses_rs2, load_stall;
+    
+        
     logic branch_taken, jal, jalr, lui, auipc;
     prog_counter pc_dut(
         .clk(clk),
@@ -49,11 +53,23 @@ module core_top(
         .branch_taken(branch_taken),
         .jal(jal),
         .jalr(jalr),
-        .rd_data1(rd_data1)
+        .rd_data1(rd_data1),
+        .load_stall(load_stall)
     );
+
+    always_ff @(posedge clk) begin
+        if(rst) begin
+            ifid_instr <= 32'h00000013;     //NOP machine code; addi x0, x0, 0
+            ifid_pc <= 32'b0;
+        end
+        else if(!load_stall) begin
+            ifid_instr <= instr;
+            ifid_pc <= pc;
+        end
+    end    
     
     always_ff @(posedge clk) begin
-        if (rst) begin
+        if (rst || load_stall) begin
             idex_pc <= 32'b0;
             idex_rs1_data <= 32'b0;
             idex_rs2_data <= 32'b0;
@@ -106,7 +122,7 @@ module core_top(
         end
         else begin
             exmem_alu_result <= alu_result;
-            exmem_store_data <= idex_rs2_data;
+            exmem_store_data <= forwarded_rs2_data;
             exmem_rd <= idex_rd;
             {exmem_wr_en, exmem_mem_wr_en, exmem_mem_to_reg} <= {idex_wr_en, idex_mem_wr_en, idex_mem_to_reg};
             exmem_load_unsigned <= idex_load_unsigned;
@@ -130,23 +146,31 @@ module core_top(
         end
     end
     
+    always_comb begin
+        forwarded_rs1_data = idex_rs1_data;
+        forwarded_rs2_data = idex_rs2_data;
+        
+        if(exmem_wr_en && !exmem_mem_to_reg && exmem_rd !=5'b0) begin
+            if(exmem_rd == idex_rs1)
+                forwarded_rs1_data = exmem_writeback_data;
+            if(exmem_rd == idex_rs2)
+                forwarded_rs2_data = exmem_writeback_data;
+        end
+        
+        if(memwb_wr_en && memwb_rd != 5'b0) begin
+            if(memwb_rd == idex_rs1 && !(exmem_wr_en && !exmem_mem_to_reg && exmem_rd == idex_rs1))
+                forwarded_rs1_data = wb_data;
+            if(memwb_rd == idex_rs2 && !(exmem_wr_en && !exmem_mem_to_reg && exmem_rd == idex_rs2))
+                forwarded_rs2_data = wb_data;
+        end
+    end
+    
     assign wb_data = memwb_mem_to_reg ? memwb_mem_data : memwb_ex_data;
     
     instr_mem instr_mem_dut(
         .pc(pc),
         .instr(instr)
     );
-    
-    always_ff @(posedge clk) begin
-        if(rst) begin
-            ifid_instr <= 32'h00000013;     //NOP machine code; addi x0, x0, 0
-            ifid_pc <= 32'b0;
-        end
-        else begin
-            ifid_instr <= instr;
-            ifid_pc <= pc;
-        end
-    end
      
     assign ex_writeback_data = idex_lui ? idex_imm : idex_auipc ? idex_pc + idex_imm : (idex_jal || idex_jalr) ? idex_pc + 32'd4 : alu_result;
     
@@ -165,8 +189,17 @@ module core_top(
         .lui(lui),
         .auipc(auipc),
         .load_unsigned(load_unsigned),
-        .mem_size(mem_size)
+        .mem_size(mem_size),
+        .uses_rs1(uses_rs1),
+        .uses_rs2(uses_rs2)
     );
+    
+    logic [4:0] ifid_rs1, ifid_rs2;
+    
+    assign ifid_rs1 = ifid_instr[19:15];
+    assign ifid_rs2 = ifid_instr[24:20];
+    
+    assign load_stall = idex_mem_to_reg && (idex_rd != 5'b0) && ((uses_rs1 && idex_rd == ifid_rs1) || (uses_rs2 && idex_rd == ifid_rs2));
     
     imm_gen imm_gen_dut(
         .instr(ifid_instr),
@@ -185,10 +218,10 @@ module core_top(
         .rd_data2(rd_data2)
     );
 
-    assign operand_b = idex_use_imm ? idex_imm : idex_rs2_data;
+    assign operand_b = idex_use_imm ? idex_imm : forwarded_rs2_data;
 
     ALU alu_dut(
-        .operand_a(idex_rs1_data),
+        .operand_a(forwarded_rs1_data),
         .operand_b(operand_b),
         .alu_op(idex_alu_op),
         .result(alu_result)
