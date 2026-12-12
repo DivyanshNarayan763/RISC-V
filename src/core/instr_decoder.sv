@@ -2,11 +2,11 @@ module instr_decoder
     import alu_pkg::*;
     (
     input logic [31:0] instr,
-    input logic [31:0] rd_data1, rd_data2,  //used for branching
+    //input logic [31:0] rd_data1, rd_data2,  //used for branching, now shifted to EX stage hence redundant
     output logic wr_en, use_imm, 
     output alu_op_t alu_op,
     output logic mem_wr_en, mem_to_reg,
-    output logic branch_taken, jal, jalr, lui, auipc,   //
+    output logic branch_en, jal, jalr, lui, auipc,   //
     output logic load_unsigned,
     output logic [1:0] mem_size,     //00-byte 01-HW 10-W
     output logic uses_rs1, uses_rs2     //for stalling pipeline
@@ -31,7 +31,7 @@ module instr_decoder
         mem_size = 2'b10;
         {wr_en, use_imm, mem_wr_en, mem_to_reg} = 4'b0000;
         alu_op = ALU_ADD;
-        branch_taken = 1'b0;
+        branch_en = 1'b0;
         {jal, jalr} = 2'b00;
         {lui, auipc} = 2'b00;
         {uses_rs1, uses_rs2} = 2'b00;   //for load stalls
@@ -150,17 +150,14 @@ module instr_decoder
             end
             7'b1100011: begin       //branches
                 {wr_en, mem_wr_en} = 2'b00;
-                {uses_rs1, uses_rs2} = 2'b11;
                 case(funct3)
-                    3'b000: branch_taken = (rd_data1 == rd_data2) ? 1'b1 : 1'b0;    //BEQ
-                    3'b001: branch_taken = (rd_data1 != rd_data2) ? 1'b1 : 1'b0;    //BNE
-                    3'b100: branch_taken = ($signed(rd_data1) < $signed(rd_data2)) ? 1'b1 : 1'b0;   //BLT
-                    3'b101: branch_taken = ($signed(rd_data1) >= $signed(rd_data2)) ? 1'b1 : 1'b0;  //BGE
-                    3'b110: branch_taken = (rd_data1 < rd_data2) ? 1'b1 : 1'b0;     //BLTU
-                    3'b111: branch_taken = (rd_data1 >= rd_data2) ? 1'b1 : 1'b0;    //BGEU
+                    3'b000, 3'b001, 3'b100, 3'b101, 3'b110, 3'b111: begin
+                        branch_en = 1'b1;
+                        {uses_rs1, uses_rs2} = 2'b11;
+                    end
                     default: begin 
-                        branch_taken = 1'b0;
-                        {uses_rs1, uses_rs2} = 2'b0;
+                        branch_en = 1'b0;
+                        {uses_rs1, uses_rs2} = 2'b00;
                     end
                 endcase
             end
