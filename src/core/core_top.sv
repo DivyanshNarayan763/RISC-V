@@ -8,6 +8,7 @@ module core_top(
     logic [31:0] pc, ifid_instr, ifid_pc;
     logic [4:0] ifid_rs1, ifid_rs2;
     logic load_stall;
+    logic ifid_pred_taken;
 
     //ID
     logic [31:0] rs1_data, rs2_data, immediate;    
@@ -25,6 +26,7 @@ module core_top(
     logic [1:0] idex_mem_size;
     logic idex_branch_en;
     logic [2:0] idex_funct3;
+    logic idex_pred_taken;
     alu_op_t idex_alu_op;
 
     //EX and EX/MEM
@@ -45,6 +47,12 @@ module core_top(
 
     //WB
     logic [31:0] wb_data;
+    
+    //branch prediction in IF:
+    logic IF_branch_en, IF_predict_taken;
+    logic [31:0] IF_branch_imm, IF_branch_target;
+    
+    logic update, actual_taken, predict_taken;
 
     //IF stage
     prog_counter pc_dut(
@@ -58,23 +66,43 @@ module core_top(
         //.rd_data1(rd_data1),
         .load_stall(load_stall),
         .ex_redirect(ex_redirect),
-        .ex_target(ex_target)
+        .ex_target(ex_target),
+        .IF_branch_target(IF_branch_target),
+        .IF_predict_taken(IF_predict_taken)
     );
 
     instr_mem instr_mem_dut(
         .pc(pc),
         .instr(instr)
     );
+    
+    branch_predictor branch_predictor_dut(
+        .clk(clk),
+        .rst(rst),
+        .IF_pc(pc),
+        .ex_pc(idex_pc),
+        .update(update),
+        .actual_taken(actual_taken),
+        .predict_taken(predict_taken)
+    );      
 
+    //branch prediction calc in IF:
+    assign IF_branch_en = (instr[6:0] == 7'b1100011);
+    assign IF_branch_imm = {{19{instr[31]}}, instr[31], instr[7], instr[30:25], instr[11:8], 1'b0};     //immediate calc using B type encoding
+    assign IF_predict_taken = predict_taken && IF_branch_en;
+    assign IF_branch_target = pc + IF_branch_imm;   //to be passed to PC along with IF_predict_taken
+    
     //IF/ID reg
     always_ff @(posedge clk) begin
         if(rst || ex_redirect) begin
             ifid_instr <= 32'h00000013;     //NOP: addi x0, x0, 0
             ifid_pc <= 32'b0;
+            ifid_pred_taken <= 1'b0;
         end
         else if(!load_stall) begin
             ifid_instr <= instr;
             ifid_pc <= pc;
+            ifid_pred_taken <= IF_predict_taken;
         end
     end
 
@@ -145,6 +173,7 @@ module core_top(
             idex_alu_op <= ALU_ADD;
             idex_branch_en <= 1'b0;
             idex_funct3 <= 3'b0;
+            idex_pred_taken <= 1'b0;
         end
         else begin
             idex_pc <= ifid_pc;
@@ -167,6 +196,7 @@ module core_top(
             idex_alu_op <= alu_op;
             idex_branch_en <= branch_en;
             idex_funct3 <= ifid_instr[14:12];
+            idex_pred_taken <= ifid_pred_taken;
         end
     end
 
@@ -210,8 +240,8 @@ module core_top(
        end
     end
     
-    assign ex_redirect = ex_branch_taken || idex_jal || idex_jalr;
-    assign ex_target = idex_jalr ? ((forwarded_rs1_data + idex_imm) & 32'hFFFF_FFFe) : (idex_pc + idex_imm);
+    assign ex_redirect = (idex_branch_en &&(idex_pred_taken != ex_branch_taken)) || idex_jal || idex_jalr;
+    assign ex_target = idex_jalr ? ((forwarded_rs1_data + idex_imm) & 32'hFFFF_FFFE) : (idex_jal || ex_branch_taken) ? (idex_pc + idex_imm) : (idex_pc + 32'd4);
     assign operand_b = idex_use_imm ? idex_imm : forwarded_rs2_data;
 
     ALU alu_dut(
@@ -279,4 +309,7 @@ module core_top(
 
     //WB stage
     assign wb_data = memwb_mem_to_reg ? memwb_mem_data : memwb_ex_data;
+    
+    assign update = idex_branch_en;
+    assign actual_taken = ex_branch_taken;  
 endmodule

@@ -22,5 +22,5 @@ module branch_predictor(
         );
     end
     
-    assign predict_taken = prediction[IF_pc];
+    assign predict_taken = prediction[fetch_index];
 endmodule

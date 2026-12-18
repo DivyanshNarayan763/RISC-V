@@ -1,0 +1,9 @@
+00000093  // 0x00: addi x1, x0, 0     ; loop counter = 0
+00400113  // 0x04: addi x2, x0, 4     ; loop limit = 4
+00108093  // 0x08: addi x1, x1, 1     ; increment counter
+fe20cee3  // 0x0C: blt  x1, x2, -4    ; taken 3 times, then not taken
+00700193  // 0x10: addi x3, x0, 7     ; reached after loop
+00000463  // 0x14: beq  x0, x0, 8     ; always taken
+06300213  // 0x18: addi x4, x0, 99    ; wrong path: must be flushed
+00900293  // 0x1C: addi x5, x0, 9     ; branch target
+0000006f  // 0x20: jal  x0, 0         ; stay here after test
