@@ -1,5 +1,6 @@
 module core_top(
     input logic clk, rst,
+    inout wire [31:0] gpio_pin,
     output logic [31:0] instr
 );
     import alu_pkg::*;
@@ -279,17 +280,34 @@ module core_top(
         end
     end
 
+    //address decoder for memory mapped GPIO
+    logic DM_sel, GPIO_sel;
+    assign DM_sel = (exmem_alu_result < 32'h0000_0400);  //1024 bytes for RAM
+    assign GPIO_sel = (exmem_alu_result >= 32'h4000_0000) && (exmem_alu_result < 32'h4000_000C);
+    
+    logic [31:0] gpio_rd_data;
+    
+    gpio gpio_dut(
+        .clk(clk),
+        .rst(rst),
+        .wr_en(exmem_mem_wr_en && GPIO_sel),
+        .address(exmem_alu_result),
+        .wr_data(exmem_store_data),
+        .rd_data(gpio_rd_data),
+        .gpio_pin(gpio_pin)
+    );
+    
     //MEM stage
     data_memory data_memory_dut(
         .clk(clk),
-        .wr_en(exmem_mem_wr_en),
+        .wr_en(exmem_mem_wr_en && DM_sel),
         .address(exmem_alu_result),
         .wr_data(exmem_store_data),
         .rd_data(mem_rd_data),
         .load_unsigned(exmem_load_unsigned),
         .mem_size(exmem_mem_size)
     );
-
+    
     //MEM/WB reg
     always_ff @(posedge clk) begin
         if(rst) begin
@@ -299,7 +317,7 @@ module core_top(
             {memwb_wr_en, memwb_mem_to_reg} <= 2'b0;
         end
         else begin
-            memwb_mem_data <= mem_rd_data;
+            memwb_mem_data <= GPIO_sel ? gpio_rd_data : DM_sel ? mem_rd_data : 32'b0;
             memwb_ex_data <= exmem_writeback_data;
             memwb_rd <= exmem_rd;
             {memwb_wr_en, memwb_mem_to_reg} <=

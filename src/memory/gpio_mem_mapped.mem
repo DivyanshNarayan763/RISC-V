@@ -1,0 +1,10 @@
+400000b7  // 0x00: lui  x1, 0x40000   ; GPIO base = 0x4000_0000
+00100113  // 0x04: addi x2, x0, 1     ; bit 0
+0020a023  // 0x08: sw   x2, 0(x1)     ; DIR: pin 0 becomes output
+0000a183  // 0x0C: lw   x3, 0(x1)     ; read DIR, expect 1
+0020a223  // 0x10: sw   x2, 4(x1)     ; OUT: drive pin 0 high
+0040a203  // 0x14: lw   x4, 4(x1)     ; read OUT, expect 1
+0080a283  // 0x18: lw   x5, 8(x1)     ; read IN, expect bits 1:0 = 11
+0000006f  // 0x1C: jal  x0, 0         ; remain here
+00000013  // 0x20: defined speculative fetch
+00000013  // 0x24: defined speculative fetch
