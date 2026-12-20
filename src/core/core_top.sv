@@ -294,7 +294,9 @@ module core_top(
         .address(exmem_alu_result),
         .wr_data(exmem_store_data),
         .rd_data(gpio_rd_data),
-        .gpio_pin(gpio_pin)
+        .gpio_pin(gpio_pin),
+        .load_unsigned(exmem_load_unsigned),
+        .mem_size(exmem_mem_size)
     );
     
     //MEM stage

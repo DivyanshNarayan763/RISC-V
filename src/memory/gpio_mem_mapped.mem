@@ -1,10 +1,22 @@
-400000b7  // 0x00: lui  x1, 0x40000   ; GPIO base = 0x4000_0000
-00100113  // 0x04: addi x2, x0, 1     ; bit 0
-0020a023  // 0x08: sw   x2, 0(x1)     ; DIR: pin 0 becomes output
-0000a183  // 0x0C: lw   x3, 0(x1)     ; read DIR, expect 1
-0020a223  // 0x10: sw   x2, 4(x1)     ; OUT: drive pin 0 high
-0040a203  // 0x14: lw   x4, 4(x1)     ; read OUT, expect 1
-0080a283  // 0x18: lw   x5, 8(x1)     ; read IN, expect bits 1:0 = 11
-0000006f  // 0x1C: jal  x0, 0         ; remain here
-00000013  // 0x20: defined speculative fetch
-00000013  // 0x24: defined speculative fetch
+400000b7  // 0x00: lui  x1, 0x40000  ; GPIO base
+00f00113  // 0x04: addi x2, x0, 15   ; 0x0000000F
+00208023  // 0x08: sb   x2, 0(x1)    ; DIR byte 0 = 0F
+00209123  // 0x0C: sh   x2, 2(x1)    ; DIR upper half = 000F
+0000a183  // 0x10: lw   x3, 0(x1)    ; DIR = 000F000F
+0020a223  // 0x14: sw   x2, 4(x1)    ; OUT = 0000000F
+fff00213  // 0x18: addi x4, x0, -1
+004082a3  // 0x1C: sb   x4, 5(x1)    ; OUT byte 1 = FF
+00409323  // 0x20: sh   x4, 6(x1)    ; OUT upper half = FFFF
+0040a283  // 0x24: lw   x5, 4(x1)    ; OUT = FFFFFF0F
+00508303  // 0x28: lb   x6, 5(x1)    ; signed FF -> FFFFFFFF
+0050c383  // 0x2C: lbu  x7, 5(x1)    ; unsigned FF -> 000000FF
+00609403  // 0x30: lh   x8, 6(x1)    ; signed FFFF -> FFFFFFFF
+0060d483  // 0x34: lhu  x9, 6(x1)    ; unsigned FFFF -> 0000FFFF
+00408503  // 0x38: lb   x10, 4(x1)   ; signed 0F -> 0000000F
+00409583  // 0x3C: lh   x11, 4(x1)   ; signed FF0F -> FFFFFF0F
+0020d683  // 0x40: lhu  x13, 2(x1)   ; DIR upper half -> 0000000F
+0010c703  // 0x44: lbu  x14, 1(x1)   ; DIR byte 1 -> 00000000
+0080c603  // 0x48: lbu  x12, 8(x1)   ; read IN low byte
+0000006f  // 0x4C: jal  x0, 0
+00000013  // 0x50: defined speculative fetch
+00000013  // 0x54: defined speculative fetch
